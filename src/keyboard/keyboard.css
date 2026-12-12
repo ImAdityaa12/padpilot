@@ -1,0 +1,97 @@
+/* The keyboard window sizes its type from its own height (about 40% of its width). */
+html:has(.kb) {
+  font-size: calc(100vh / 20);
+}
+
+.kb {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem;
+  background: rgba(20, 20, 21, 0.97);
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--r-panel);
+}
+
+.kb-keys {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.kb-row {
+  flex: 1;
+  display: flex;
+  gap: 0.3rem;
+}
+
+.kb-key {
+  --radius: var(--r-ctl);
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-ctl);
+  background: var(--raised);
+  border: 1px solid var(--hair);
+  box-shadow: inset 0 -0.1rem 0 rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.kb-key.fn {
+  background: var(--card);
+  color: var(--text-2);
+  font-size: 0.6rem;
+}
+
+.kb-key svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  stroke-width: 1.75;
+}
+
+.kb-key:hover,
+.kb-key[data-focused] {
+  background: var(--raised-2);
+  color: var(--text);
+}
+
+.kb-key.on {
+  color: var(--accent);
+}
+
+.kb-key.locked {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.kb-foot {
+  display: flex;
+  justify-content: center;
+  color: var(--text-2);
+  font-size: 0.45rem;
+}
+
+.kb-foot .glyph {
+  height: 0.75rem;
+  min-width: 0.75rem;
+  font-size: 0.4rem;
+}
+
+.kb-foot .glyph.wide {
+  padding: 0 0.2rem;
+  font-size: 0.35rem;
+}
+
+.kb-foot .glyph svg {
+  width: 0.45rem;
+  height: 0.45rem;
+}
+
+.kb-foot .prompts {
+  gap: 0.8rem;
+}

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "app": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tauri.ps1 dev",
+    "app:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/tauri.ps1 build"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
@@ -25,5 +27,6 @@
     "@vitejs/plugin-react": "^6.0.2",
     "typescript": "~6.0.3",
     "vite": "^8.0.16"
-  }
+  },
+  "description": "Control your whole Windows PC from a gamepad"
 }
