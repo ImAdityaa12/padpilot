@@ -60,7 +60,13 @@ export function Controls() {
   const profile = config?.profiles.find((p) => p.id === profileId) ?? config?.profiles[0];
 
   useEffect(() => {
-    const un = listen<PadState>("pad", (s) => setPressed(new Set(ALL_BUTTONS.filter((b) => isDown(s, b)))));
+    // The pad reports about 30 times a second; only re-render when a button changes
+    let last = -1;
+    const un = listen<PadState>("pad", (s) => {
+      if (s.buttons === last) return;
+      last = s.buttons;
+      setPressed(new Set(ALL_BUTTONS.filter((b) => isDown(s, b))));
+    });
     const off = onFocusChange((el) => setFocusBtn((el?.dataset.button as Button) ?? null));
     return () => {
       un.then((u) => u());
@@ -68,7 +74,8 @@ export function Controls() {
     };
   }, []);
 
-  const reserved: Button[] = config?.settings.overlay_button === "Guide" ? ["Guide"] : [];
+  const guideReserved = config?.settings.overlay_button === "Guide";
+  const reserved = useMemo<Button[]>(() => (guideReserved ? ["Guide"] : []), [guideReserved]);
 
   const updateProfile = (fn: (p: Profile) => void) => {
     if (!config || !profile) return;

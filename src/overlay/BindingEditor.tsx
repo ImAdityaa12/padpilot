@@ -23,24 +23,40 @@ export function BindingEditor({ initial, reserved, onSave, onDelete, onClose }: 
   const [b, setB] = useState<Binding>(initial);
   const [sub, setSub] = useState<Sub>(null);
   const [listening, setListening] = useState(false);
-  const captured = useRef<Set<Button>>(new Set());
+  // Buttons recorded so far, kept in state so the box updates as you press them
+  const [captured, setCaptured] = useState<Button[]>([]);
   const captureBox = useRef<HTMLButtonElement>(null);
+  // Read through a ref: the parent passes a new array on every render, and the recorder
+  // must not restart (and forget what it caught) when that happens
+  const reservedRef = useRef(reserved);
+  reservedRef.current = reserved;
 
   const setAction = (action: Action) => setB((x) => ({ ...x, action }));
 
-  // Recording a button combination: collect everything pressed until all are released
+  // Recording a button combination: wait until every button is up (A, which started the
+  // recording, may still be held), then collect everything pressed until all are released
   useEffect(() => {
     if (!listening) return;
-    captured.current = new Set();
+    const caught = new Set<Button>();
+    setCaptured([]);
     api.setCapturing(true);
-    let sawAny = false;
-    const timeout = window.setTimeout(() => setListening(false), 8000);
+    let armed = false;
+    let done = false;
+    const timeout = window.setTimeout(() => setListening(false), 10000);
     const un = listen<PadState>("pad", (s) => {
-      const down = ALL_BUTTONS.filter((x) => isDown(s, x) && !reserved.includes(x));
-      down.forEach((x) => captured.current.add(x));
-      if (down.length) sawAny = true;
-      if (sawAny && down.length === 0) {
-        const buttons = ALL_BUTTONS.filter((x) => captured.current.has(x));
+      if (done) return;
+      const down = ALL_BUTTONS.filter((x) => isDown(s, x) && !reservedRef.current.includes(x));
+      if (!armed) {
+        armed = down.length === 0;
+        return;
+      }
+      if (down.length) {
+        const before = caught.size;
+        down.forEach((x) => caught.add(x));
+        if (caught.size !== before) setCaptured(ALL_BUTTONS.filter((x) => caught.has(x)));
+      } else if (caught.size) {
+        done = true;
+        const buttons = ALL_BUTTONS.filter((x) => caught.has(x));
         setB((x) => ({ ...x, buttons, trigger: buttons.length > 1 ? "Press" : x.trigger }));
         setListening(false);
       }
@@ -52,7 +68,7 @@ export function BindingEditor({ initial, reserved, onSave, onDelete, onClose }: 
       window.setTimeout(() => api.setCapturing(false), 150);
       focusEl(captureBox.current, { scroll: false });
     };
-  }, [listening, reserved]);
+  }, [listening]);
 
   const save = () => {
     if (!b.buttons.length) return;
@@ -112,7 +128,7 @@ export function BindingEditor({ initial, reserved, onSave, onDelete, onClose }: 
           <span className="form-label">Buttons</span>
           <button ref={captureBox} className={`capture${listening ? " listening" : ""}`} data-nav data-autofocus onClick={() => setListening(true)}>
             {listening ? (
-              captured.current.size ? <Combo buttons={[...captured.current]} /> : "Press a button or a combination, then let go"
+              captured.length ? <Combo buttons={captured} /> : "Press a button or a combination, then let go"
             ) : b.buttons.length ? (
               <>
                 <Combo buttons={b.buttons} size="lg" />
