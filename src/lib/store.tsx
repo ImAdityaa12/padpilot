@@ -10,6 +10,8 @@ interface Store {
   games: Game[];
   refreshGames: () => Promise<void>;
   loadingGames: boolean;
+  /** Changes whenever the library is rescanned, so changed cover files reload */
+  gamesStamp: number;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -19,6 +21,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status | null>(null);
   const [games, setGames] = useState<Game[]>([]);
   const [loadingGames, setLoadingGames] = useState(false);
+  const [gamesStamp, setGamesStamp] = useState(() => Date.now());
 
   useEffect(() => {
     api.getConfig().then(setConfig);
@@ -49,13 +52,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setLoadingGames(true);
     try {
       setGames(await api.getLibrary(true));
+      setGamesStamp(Date.now());
     } finally {
       setLoadingGames(false);
     }
   }, []);
 
   return (
-    <Ctx.Provider value={{ config, saveConfig, updateConfig, status, games, refreshGames, loadingGames }}>
+    <Ctx.Provider value={{ config, saveConfig, updateConfig, status, games, refreshGames, loadingGames, gamesStamp }}>
       {children}
     </Ctx.Provider>
   );

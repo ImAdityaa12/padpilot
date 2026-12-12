@@ -44,6 +44,7 @@ let config: Config = {
     pointer: { speed: 1500, curve: 2.2, deadzone: 0.16, precision_factor: 0.3, turbo_factor: 2, scroll_speed: 1800, smooth_scroll: true },
     keyboard_layout: "grid",
     sounds: false,
+    game_folders: [],
   },
   profiles: [
     desktop as Config["profiles"][number],
@@ -63,10 +64,11 @@ let config: Config = {
     { id: "epic:Fortnite", launched_at: 1765300000 },
   ],
   hidden_games: [],
+  custom_games: [],
 };
 
 const g = (id: string, name: string, source: Game["source"]): Game => ({
-  id, name, source, install_dir: "", launch: "", cover: null, hero: null, logo: null,
+  id, name, source, install_dir: "", launch: "", cover: null, hero: null, logo: null, args: "", exe: null,
 });
 
 const games: Game[] = [
@@ -82,6 +84,8 @@ const games: Game[] = [
   g("steam:2050650", "Resident Evil 4", "steam"),
   g("epic:RocketLeague", "Rocket League", "epic"),
   g("steam:1593500", "God of War", "steam"),
+  g("local:a1", "Forza Horizon 6", "local"),
+  g("local:a2", "Phantom Blade Zero", "local"),
 ];
 
 const windows: WindowEntry[] = [
@@ -109,6 +113,23 @@ export function mock(cmd: string, args?: Record<string, unknown>): unknown {
     case "key_list": return KEYS;
     case "app_info": return { version: "0.1.0", elevated: false, autostart: false, config_dir: "C:\\Users\\me\\AppData\\Roaming\\PadPilot" };
     case "app_icon": return null;
+    case "suggest_game_name": return "Forza Horizon 6";
+    case "browse": {
+      const path = args!.path as string | null;
+      if (!path) return { path: null, parent: null, entries: [
+        { name: "Games on C", path: "C:\\Games", kind: "place" },
+        { name: "Desktop", path: "C:\\Users\\pc\\Desktop", kind: "place" },
+        { name: "Downloads", path: "C:\\Users\\pc\\Downloads", kind: "place" },
+        { name: "Drive C", path: "C:\\", kind: "drive" },
+        { name: "Drive D", path: "D:\\", kind: "drive" },
+      ] };
+      return { path, parent: "", entries: [
+        { name: "_Redist", path: path + "\\_Redist", kind: "dir" },
+        { name: "NoDVD", path: path + "\\NoDVD", kind: "dir" },
+        { name: "forzahorizon6.exe", path: path + "\\forzahorizon6.exe", kind: "program" },
+        { name: "unins000.exe", path: path + "\\unins000.exe", kind: "program" },
+      ] };
+    }
     default: return null;
   }
 }

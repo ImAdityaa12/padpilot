@@ -1,5 +1,7 @@
-//! Finds installed games from Steam, Epic, GOG and the Xbox app.
+//! Finds installed games from Steam, Epic, GOG, the Xbox app, game folders and
+//! games the user added by hand.
 
+use crate::config::Config;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
@@ -21,27 +23,287 @@ pub struct Game {
     pub hero: Option<String>,
     /// Transparent logo (local file)
     pub logo: Option<String>,
+    /// Arguments passed when `launch` is an executable
+    pub args: String,
+    /// The game's executable when known, used for its icon
+    pub exe: Option<String>,
 }
 
-pub fn scan() -> Vec<Game> {
+pub fn scan(cfg: &Config) -> Vec<Game> {
     let mut games = Vec::new();
     games.extend(steam());
     games.extend(epic());
     games.extend(gog());
     games.extend(xbox());
-    let custom = crate::config::config_dir().join("covers");
+    // Games added by hand win over anything found in a folder for the same place
+    let custom = custom_games(cfg);
+    let known: Vec<String> = games.iter().chain(custom.iter()).filter_map(|g| norm_dir(&g.install_dir)).collect();
+    for g in folder_games(&game_folder_roots(cfg)) {
+        let Some(d) = norm_dir(&g.install_dir) else { continue };
+        if known.iter().any(|k| k.starts_with(&d) || d.starts_with(k.as_str())) {
+            continue;
+        }
+        games.push(g);
+    }
+    games.extend(custom);
     for g in &mut games {
-        // A cover the user dropped in %APPDATA%\PadPilot\covers wins over store art
-        for ext in ["jpg", "png", "webp"] {
-            let p = custom.join(format!("{}.{ext}", g.id.replace(':', "_")));
-            if p.is_file() {
-                g.cover = Some(p.to_string_lossy().into());
-            }
+        // A cover the user picked wins over store art
+        if let Some(p) = cover_file(&g.id) {
+            g.cover = Some(p.to_string_lossy().into());
         }
     }
     games.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     games.dedup_by(|a, b| a.id == b.id);
     games
+}
+
+fn norm_dir(d: &str) -> Option<String> {
+    if d.trim().is_empty() {
+        return None;
+    }
+    let mut s = d.to_lowercase().replace('/', "\\");
+    if !s.ends_with('\\') {
+        s.push('\\');
+    }
+    Some(s)
+}
+
+// ---------- Custom covers ----------
+
+pub fn covers_dir() -> PathBuf {
+    let d = crate::config::config_dir().join("covers");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+fn cover_stem(id: &str) -> String {
+    id.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' }).collect()
+}
+
+fn cover_file(id: &str) -> Option<PathBuf> {
+    let dir = covers_dir();
+    let stem = cover_stem(id);
+    ["jpg", "jpeg", "png", "webp"].iter().map(|ext| dir.join(format!("{stem}.{ext}"))).find(|p| p.is_file())
+}
+
+/// Copies an image into the covers folder for a game, replacing any earlier one.
+pub fn set_cover(id: &str, image: Option<&str>) -> Result<(), String> {
+    while let Some(old) = cover_file(id) {
+        std::fs::remove_file(old).map_err(|e| e.to_string())?;
+    }
+    if let Some(src) = image {
+        let ext = Path::new(src).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_else(|| "jpg".into());
+        if !["jpg", "jpeg", "png", "webp"].contains(&ext.as_str()) {
+            return Err("Pick a JPG, PNG or WebP image".into());
+        }
+        std::fs::copy(src, covers_dir().join(format!("{}.{ext}", cover_stem(id)))).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+// ---------- Games added by hand ----------
+
+fn custom_games(cfg: &Config) -> Vec<Game> {
+    cfg.custom_games
+        .iter()
+        .map(|c| {
+            let p = Path::new(&c.path);
+            let is_exe = p.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false);
+            Game {
+                id: c.id.clone(),
+                name: c.name.clone(),
+                source: "custom".into(),
+                install_dir: if is_exe { p.parent().map(|d| d.to_string_lossy().to_string()).unwrap_or_default() } else { String::new() },
+                launch: c.path.clone(),
+                cover: None,
+                hero: None,
+                logo: None,
+                args: c.args.clone(),
+                exe: Some(c.path.clone()),
+            }
+        })
+        .collect()
+}
+
+// ---------- Game folders (standalone installs) ----------
+
+/// `Games` at the root of every drive, plus folders the user added.
+pub fn game_folder_roots(cfg: &Config) -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = (b'C'..=b'Z')
+        .map(|d| PathBuf::from(format!("{}:\\Games", d as char)))
+        .filter(|p| p.is_dir())
+        .collect();
+    for f in &cfg.settings.game_folders {
+        let p = PathBuf::from(f);
+        if p.is_dir() && !v.iter().any(|x| x.to_string_lossy().eq_ignore_ascii_case(&p.to_string_lossy())) {
+            v.push(p);
+        }
+    }
+    v
+}
+
+/// Store library folders that sit inside a games folder; their own scanners handle them.
+const CONTAINER_DIRS: &[&str] = &["steamlibrary", "steam", "epic games", "xboxgames", "gog games", "gog galaxy", "ea games", "ubisoft", "riot games", "battle.net"];
+
+const SKIP_EXE: &[&str] = &[
+    "unins", "redist", "setup", "install", "crash", "helper", "dxweb", "dxsetup", "prereq", "dotnet", "directx", "report",
+    "cefprocess", "easyanticheat", "battleye", "8za", "7z", "update", "patch", "vc_", "vcredist", "uploader", "diagnostic",
+    "protocolselector", "webview", "elevate", "service",
+];
+
+const SKIP_DIRS: &[&str] = &["_redist", "redist", "_commonredist", "commonredist", "directx", "dotnet", "__installer", "installer", "support", "prerequisites", "easyanticheat", "battleye"];
+
+fn folder_games(roots: &[PathBuf]) -> Vec<Game> {
+    let mut games = Vec::new();
+    for root in roots {
+        let Ok(rd) = std::fs::read_dir(root) else { continue };
+        for e in rd.flatten() {
+            let dir = e.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            let name = e.file_name().to_string_lossy().to_string();
+            let lower = name.to_lowercase();
+            if CONTAINER_DIRS.contains(&lower.as_str()) || dir.join("steamapps").is_dir() || lower.starts_with('$') || lower.starts_with('.') {
+                continue;
+            }
+            let Some(exe) = main_exe(&dir) else { continue };
+            let exe_s = exe.to_string_lossy().to_string();
+            games.push(Game {
+                id: format!("local:{}", stable_hash(&dir.to_string_lossy().to_lowercase())),
+                name,
+                source: "local".into(),
+                install_dir: dir.to_string_lossy().into(),
+                launch: exe_s.clone(),
+                cover: None,
+                hero: None,
+                logo: None,
+                args: String::new(),
+                exe: Some(exe_s),
+            });
+        }
+    }
+    games
+}
+
+/// The most likely game executable in a folder: the largest exe that is not an
+/// installer, redistributable, crash reporter or similar helper.
+pub fn main_exe(dir: &Path) -> Option<PathBuf> {
+    let mut best: Option<(u64, PathBuf)> = None;
+    let mut stack = vec![(dir.to_path_buf(), 0u32)];
+    let mut seen = 0u32;
+    while let Some((d, depth)) = stack.pop() {
+        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        for e in rd.flatten() {
+            seen += 1;
+            if seen > 6000 {
+                break;
+            }
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().to_lowercase();
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_dir() {
+                if depth < 4 && !SKIP_DIRS.contains(&name.as_str()) {
+                    stack.push((p, depth + 1));
+                }
+            } else if name.ends_with(".exe") && !SKIP_EXE.iter().any(|s| name.contains(s)) {
+                let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                if best.as_ref().map(|(s, _)| size > *s).unwrap_or(true) {
+                    best = Some((size, p));
+                }
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+fn stable_hash(s: &str) -> String {
+    // FNV-1a, so the id stays the same between runs and versions
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in s.bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+// ---------- File browser ----------
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Entry {
+    pub name: String,
+    pub path: String,
+    /// "drive", "place", "dir", "program", "image"
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Listing {
+    pub path: Option<String>,
+    pub parent: Option<String>,
+    pub entries: Vec<Entry>,
+}
+
+/// Lists a folder for the controller file browser. With no path it lists drives and
+/// common places. `mode` is "program", "image" or "folder".
+pub fn browse(path: Option<&str>, mode: &str, cfg: &Config) -> Result<Listing, String> {
+    let Some(path) = path.filter(|p| !p.is_empty()) else {
+        let mut entries = Vec::new();
+        let mut place = |name: &str, p: Option<PathBuf>| {
+            if let Some(p) = p.filter(|p| p.is_dir()) {
+                entries.push(Entry { name: name.into(), path: p.to_string_lossy().into(), kind: "place".into() });
+            }
+        };
+        for r in game_folder_roots(cfg) {
+            let label = format!("Games on {}", r.to_string_lossy().chars().next().unwrap_or('C'));
+            place(&label, Some(r));
+        }
+        place("Desktop", dirs::desktop_dir());
+        place("Downloads", dirs::download_dir());
+        if mode == "image" {
+            place("Pictures", dirs::picture_dir());
+        } else {
+            place("Program Files", std::env::var("ProgramFiles").ok().map(PathBuf::from));
+            place("Program Files (x86)", std::env::var("ProgramFiles(x86)").ok().map(PathBuf::from));
+        }
+        for d in b'A'..=b'Z' {
+            let root = format!("{}:\\", d as char);
+            if Path::new(&root).exists() {
+                entries.push(Entry { name: format!("Drive {}", d as char), path: root, kind: "drive".into() });
+            }
+        }
+        return Ok(Listing { path: None, parent: None, entries });
+    };
+    let dir = Path::new(path);
+    let rd = std::fs::read_dir(dir).map_err(|e| format!("Can't open this folder: {e}"))?;
+    let mut dirs_v = Vec::new();
+    let mut files = Vec::new();
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        let lower = name.to_lowercase();
+        if lower.starts_with('$') || lower.starts_with('.') || lower == "system volume information" || lower == "desktop.ini" {
+            continue;
+        }
+        let Ok(ft) = e.file_type() else { continue };
+        let p = e.path().to_string_lossy().to_string();
+        if ft.is_dir() {
+            dirs_v.push(Entry { name, path: p, kind: "dir".into() });
+        } else {
+            let ext = Path::new(&lower).extension().map(|x| x.to_string_lossy().to_string()).unwrap_or_default();
+            let kind = match (mode, ext.as_str()) {
+                ("program", "exe" | "lnk" | "url" | "bat" | "cmd") => "program",
+                ("image", "jpg" | "jpeg" | "png" | "webp") => "image",
+                _ => continue,
+            };
+            files.push(Entry { name, path: p, kind: kind.into() });
+        }
+    }
+    let by_name = |a: &Entry, b: &Entry| a.name.to_lowercase().cmp(&b.name.to_lowercase());
+    dirs_v.sort_by(by_name);
+    files.sort_by(by_name);
+    dirs_v.extend(files);
+    let parent = dir.parent().map(|p| p.to_string_lossy().to_string());
+    Ok(Listing { path: Some(path.to_string()), parent: Some(parent.unwrap_or_default()), entries: dirs_v })
 }
 
 /// Folders that hold images the UI is allowed to load through the asset protocol.
@@ -152,6 +414,8 @@ fn steam() -> Vec<Game> {
                 cover,
                 hero,
                 logo,
+                args: String::new(),
+                exe: None,
             });
         }
     }
@@ -191,6 +455,8 @@ fn epic() -> Vec<Game> {
             cover: None,
             hero: None,
             logo: None,
+            args: String::new(),
+            exe: None,
         });
     }
     games
@@ -216,10 +482,12 @@ fn gog() -> Vec<Game> {
             name,
             source: "gog".into(),
             install_dir: path,
-            launch: exe,
+            launch: exe.clone(),
             cover: None,
             hero: None,
             logo: None,
+            args: String::new(),
+            exe: Some(exe),
         });
     }
     games
@@ -296,6 +564,8 @@ fn xbox() -> Vec<Game> {
                 cover: img("Square480x480Logo").or_else(|| img("Square150x150Logo")),
                 hero: img("SplashScreenImage"),
                 logo: img("StoreLogo"),
+                args: String::new(),
+                exe: None,
             });
         }
     }

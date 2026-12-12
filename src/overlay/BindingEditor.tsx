@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Keyboard, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { TextField, stopTyping } from "../components/TextField";
 import { api, listen } from "../lib/api";
 import { focusEl } from "../lib/nav";
 import { uid, useStore } from "../lib/store";
@@ -10,24 +11,6 @@ import { Combo } from "../components/Glyph";
 import { KeyPicker, ListPicker, type PickItem } from "../components/Pickers";
 
 type Sub = null | "type" | "keys" | "system" | "launch" | { macroKeys: number };
-
-function TextField({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <div
-      className="field"
-      data-nav
-      data-text-field
-      onClick={() => {
-        input.current?.focus();
-        api.showKeyboard();
-      }}
-    >
-      <Keyboard />
-      <input ref={input} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  );
-}
 
 export function BindingEditor({ initial, reserved, onSave, onDelete, onClose }: {
   initial: Binding;
@@ -82,17 +65,6 @@ export function BindingEditor({ initial, reserved, onSave, onDelete, onClose }: 
     ...games.map((g) => ({ id: `game|${g.launch}`, label: g.name, sub: g.source, group: "Games" })),
   ];
 
-  const typingBack = () => {
-    const el = document.activeElement as HTMLElement | null;
-    if (el?.tagName === "INPUT") {
-      el.blur();
-      api.hideKeyboard();
-      focusEl(el.closest<HTMLElement>("[data-nav]"));
-      return true;
-    }
-    return false;
-  };
-
   const macroAdd = (step: MacroStep) => a.type === "Macro" && setAction({ ...a, steps: [...a.steps, step] });
 
   return (
@@ -106,7 +78,7 @@ export function BindingEditor({ initial, reserved, onSave, onDelete, onClose }: 
         }}
         onNav={(nav) => {
           if (listening) return true;
-          if (nav === "back" && typingBack()) return true;
+          if (nav === "back" && stopTyping()) return true;
           if (nav === "menu") {
             save();
             return true;

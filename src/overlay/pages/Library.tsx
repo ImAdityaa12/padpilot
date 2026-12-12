@@ -1,17 +1,21 @@
 import { useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { api } from "../../lib/api";
 import { useStore } from "../../lib/store";
 import { SOURCE_NAMES } from "../../lib/labels";
-import { focusEl } from "../../lib/nav";
+import { focusEl, getFocused } from "../../lib/nav";
+import type { Game } from "../../lib/types";
 import { GameCover } from "../../components/GameCover";
 import { useToast } from "../../components/Toast";
+import { GameEditor, GameOptions } from "../GameDialogs";
 import { usePageNav } from "../Gamebar";
 
 export function Library() {
   const { games, refreshGames, loadingGames, config } = useStore();
   const [source, setSource] = useState<string>("all");
   const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [options, setOptions] = useState<Game | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const searchBtn = useRef<HTMLDivElement>(null);
   const toast = useToast();
@@ -32,19 +36,24 @@ export function Library() {
     api.showKeyboard();
   };
 
+  const stopSearch = () => {
+    input.current?.blur();
+    api.hideKeyboard();
+    focusEl(searchBtn.current);
+  };
+
   usePageNav(
     [
       { b: "A", label: "Play" },
+      { b: "X", label: "Game options" },
       { b: "Y", label: "Search" },
-      { b: "X", label: "Refresh" },
+      { b: "Menu", label: "Scan again" },
       { b: "B", label: "Close" },
     ],
     (a) => {
       const typing = document.activeElement === input.current;
       if (typing && (a === "back" || a === "down")) {
-        input.current?.blur();
-        api.hideKeyboard();
-        focusEl(searchBtn.current);
+        stopSearch();
         return a === "back";
       }
       if (a === "y") {
@@ -53,7 +62,13 @@ export function Library() {
         return true;
       }
       if (a === "x") {
-        refreshGames().then(() => toast("Library refreshed"));
+        const id = getFocused()?.dataset.game;
+        const g = games.find((x) => x.id === id);
+        if (g) setOptions(g);
+        return true;
+      }
+      if (a === "menu") {
+        refreshGames().then(() => toast("Library scanned again"));
         return true;
       }
       return false;
@@ -77,11 +92,7 @@ export function Library() {
             placeholder="Search"
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === "Escape") {
-                input.current?.blur();
-                api.hideKeyboard();
-                focusEl(searchBtn.current);
-              }
+              if (e.key === "Enter" || e.key === "Escape") stopSearch();
             }}
           />
         </div>
@@ -95,19 +106,40 @@ export function Library() {
             </button>
           ))}
         </div>
+        <button className="btn" data-nav style={{ marginLeft: "auto" }} onClick={() => setAdding(true)}>
+          <Plus /> Add game
+        </button>
       </div>
-      {shown.length === 0 ? (
+      {shown.length === 0 && query ? (
         <div className="empty">
-          <div className="empty-title">{query ? `Nothing matches “${query}”` : "No games found"}</div>
-          <div>{query ? "Try a shorter search" : "Install games through Steam, Epic, GOG or the Xbox app, then press X to scan again"}</div>
+          <div className="empty-title">Nothing matches “{query}”</div>
+          <div>Try a shorter search</div>
         </div>
       ) : (
-        <div className="grid-covers">
-          {shown.map((g, i) => (
-            <GameCover key={g.id} game={g} autofocus={i === 0} onClick={() => api.launchGame(g.id)} />
-          ))}
-        </div>
+        <>
+          {shown.length === 0 && (
+            <div className="notice" style={{ marginBottom: "1.2rem" }}>
+              No games found yet. PadPilot looks in Steam, Epic, GOG, the Xbox app and any Games folder on your drives. Add anything else with Add game.
+            </div>
+          )}
+          <div className="grid-covers">
+            {shown.map((g, i) => (
+              <GameCover key={g.id} game={g} autofocus={i === 0} onClick={() => api.launchGame(g.id)} />
+            ))}
+            {source === "all" && (
+              <div className="cover-wrap">
+                <button className="cover cover-add" data-nav data-autofocus={shown.length === 0 || undefined} onClick={() => setAdding(true)}>
+                  <Plus />
+                  Add a game
+                </button>
+              </div>
+            )}
+          </div>
+        </>
       )}
+
+      {adding && <GameEditor onClose={() => setAdding(false)} />}
+      {options && <GameOptions game={options} onClose={() => setOptions(null)} />}
     </>
   );
 }

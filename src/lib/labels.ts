@@ -111,4 +111,4 @@ export function formatBytes(n: number) {
   return `${(n / 1024 ** 3).toFixed(1)} GB`;
 }
 
-export const SOURCE_NAMES: Record<string, string> = { steam: "Steam", epic: "Epic Games", gog: "GOG", xbox: "Xbox app", custom: "Added by you" };
+export const SOURCE_NAMES: Record<string, string> = { steam: "Steam", epic: "Epic Games", gog: "GOG", xbox: "Xbox app", local: "Game folder", custom: "Added by you" };

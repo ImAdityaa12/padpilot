@@ -85,6 +85,7 @@ export interface Settings {
   pointer: PointerSettings;
   keyboard_layout: string;
   sounds: boolean;
+  game_folders: string[];
 }
 
 export interface PinnedApp {
@@ -101,6 +102,14 @@ export interface Config {
   pinned_apps: PinnedApp[];
   recent_games: { id: string; launched_at: number }[];
   hidden_games: string[];
+  custom_games: CustomGame[];
+}
+
+export interface CustomGame {
+  id: string;
+  name: string;
+  path: string;
+  args: string;
 }
 
 export interface Status {
@@ -117,12 +126,26 @@ export interface Status {
 export interface Game {
   id: string;
   name: string;
-  source: "steam" | "epic" | "gog" | "xbox" | "custom";
+  source: "steam" | "epic" | "gog" | "xbox" | "local" | "custom";
   install_dir: string;
   launch: string;
   cover: string | null;
   hero: string | null;
   logo: string | null;
+  args: string;
+  exe: string | null;
+}
+
+export interface BrowseEntry {
+  name: string;
+  path: string;
+  kind: "drive" | "place" | "dir" | "program" | "image";
+}
+
+export interface Listing {
+  path: string | null;
+  parent: string | null;
+  entries: BrowseEntry[];
 }
 
 export interface WindowEntry {

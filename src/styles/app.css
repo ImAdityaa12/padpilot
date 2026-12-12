@@ -1359,3 +1359,43 @@ input {
 .form-row > .segmented {
   justify-self: start;
 }
+
+.cover-type-icon {
+  position: static;
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  margin-bottom: 0.6rem;
+  object-fit: contain;
+}
+
+.cover img.cover-type-icon {
+  position: static;
+  width: 2rem;
+  height: 2rem;
+}
+
+.cover-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  color: var(--text-2);
+  font-size: 0.8rem;
+  border-style: dashed;
+  border-color: var(--hair-strong);
+  background: transparent;
+}
+
+.cover-add svg {
+  width: 1.4rem;
+  height: 1.4rem;
+  stroke-width: 1.5;
+}
+
+.cover-add:hover,
+.cover-add[data-focused] {
+  background: var(--card);
+  color: var(--text);
+}

@@ -2,7 +2,7 @@ import { invoke as tauriInvoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen as tauriListen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type {
-  Action, AppInfo, Config, Game, KeyDef, Stats, Status, SuggestedApp, WindowEntry,
+  Action, AppInfo, Config, Game, KeyDef, Listing, Stats, Status, SuggestedApp, WindowEntry,
 } from "./types";
 import { mock } from "./mock";
 
@@ -44,6 +44,9 @@ export const api = {
   rumble: (strength: number, ms: number) => invoke<void>("rumble", { strength, ms }),
   getLibrary: (refresh = false) => invoke<Game[]>("get_library", { refresh }),
   launchGame: (id: string) => invoke<void>("launch_game", { id }),
+  browse: (path: string | null, mode: "program" | "image" | "folder") => invoke<Listing>("browse", { path, mode }),
+  setGameCover: (id: string, image: string | null) => invoke<Game[]>("set_game_cover", { id, image }),
+  suggestGameName: (path: string) => invoke<string>("suggest_game_name", { path }),
   listWindows: () => invoke<WindowEntry[]>("list_windows"),
   focusWindow: (hwnd: number) => invoke<void>("focus_window", { hwnd }),
   closeWindow: (hwnd: number) => invoke<void>("close_window", { hwnd }),

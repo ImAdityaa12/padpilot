@@ -7,10 +7,12 @@ import type { WindowEntry } from "../../lib/types";
 import { Dialog } from "../../components/Dialog";
 import { useToast } from "../../components/Toast";
 import { usePageNav } from "../Gamebar";
+import { GameEditor } from "../GameDialogs";
 
 export function Windows() {
   const [windows, setWindows] = useState<WindowEntry[] | null>(null);
   const [menuFor, setMenuFor] = useState<WindowEntry | null>(null);
+  const [addGame, setAddGame] = useState<string | null>(null);
   const { config, updateConfig } = useStore();
   const toast = useToast();
 
@@ -54,6 +56,7 @@ export function Windows() {
   const name = (w: WindowEntry) => w.exe.replace(/\.exe$/i, "");
   const isGame = (w: WindowEntry) => config?.settings.game_exes.some((e) => e.toLowerCase() === w.exe) ?? false;
   const isPinned = (w: WindowEntry) => config?.pinned_apps.some((p) => p.path.toLowerCase() === w.path.toLowerCase()) ?? false;
+  const inLibrary = (w: WindowEntry) => config?.custom_games.some((g) => g.path.toLowerCase() === w.path.toLowerCase()) ?? false;
   const hasProfile = (w: WindowEntry) => config?.profiles.some((p) => p.match_exe.includes(w.exe)) ?? false;
 
   return (
@@ -112,6 +115,21 @@ export function Windows() {
                 </span>
               </button>
             )}
+            {menuFor.path && /\.exe$/i.test(menuFor.path) && !inLibrary(menuFor) && (
+              <button
+                className="row"
+                data-nav
+                onClick={() => {
+                  setAddGame(menuFor.path);
+                  setMenuFor(null);
+                }}
+              >
+                <span className="row-main">
+                  <div className="row-title">Add to library</div>
+                  <div className="row-sub">Show it with your games and launch it from the gamebar</div>
+                </span>
+              </button>
+            )}
             <button
               className="row"
               data-nav
@@ -156,6 +174,7 @@ export function Windows() {
           </div>
         </Dialog>
       )}
+      {addGame && <GameEditor startPath={addGame} onClose={() => setAddGame(null)} />}
     </>
   );
 }

@@ -116,7 +116,8 @@ fn rumble(shared: State<SharedState>, strength: f32, ms: u64) {
 // ---------- Library ----------
 
 fn refresh_library(app: &AppHandle) -> Vec<Game> {
-    let games = library::scan();
+    let cfg = app.state::<SharedState>().read().config.clone();
+    let games = library::scan(&cfg);
     let scope = app.asset_protocol_scope();
     for d in library::asset_dirs() {
         let _ = scope.allow_directory(&d, true);
@@ -159,7 +160,7 @@ fn now_secs() -> u64 {
 fn launch_game(app: AppHandle, shared: State<SharedState>, library: State<Library>, id: String) -> Result<(), String> {
     let game = library.0.read().iter().find(|g| g.id == id).cloned().ok_or("game not found")?;
     windows::hide_overlay(&app, false);
-    system::shell_open(&game.launch, "");
+    system::shell_open(&game.launch, &game.args);
     let cfg = {
         let mut s = shared.write();
         s.config.recent_games.retain(|r| r.id != id);
@@ -169,6 +170,40 @@ fn launch_game(app: AppHandle, shared: State<SharedState>, library: State<Librar
         s.config.clone()
     };
     cfg.save().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn browse(shared: State<SharedState>, path: Option<String>, mode: String) -> Result<library::Listing, String> {
+    let cfg = shared.read().config.clone();
+    library::browse(path.as_deref(), &mode, &cfg)
+}
+
+#[tauri::command]
+async fn set_game_cover(app: AppHandle, id: String, image: Option<String>) -> Result<Vec<Game>, String> {
+    library::set_cover(&id, image.as_deref())?;
+    tauri::async_runtime::spawn_blocking(move || refresh_library(&app)).await.map_err(|e| e.to_string())
+}
+
+/// Suggests a name for a program the user picked: its folder name for an exe deep in a
+/// game folder, otherwise the file name.
+#[tauri::command]
+fn suggest_game_name(path: String) -> String {
+    let p = std::path::Path::new(&path);
+    let stem = p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+    let generic = ["game", "launcher", "start", "play", "win64", "binaries", "bin", "x64"];
+    let mut dir = p.parent();
+    while let Some(d) = dir {
+        let n = d.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let lower = n.to_lowercase();
+        if n.is_empty() || lower == "games" || lower.ends_with(':') {
+            break;
+        }
+        if !generic.contains(&lower.as_str()) && !lower.starts_with("win") && lower != "platform" && lower != "steam" {
+            return n;
+        }
+        dir = d.parent();
+    }
+    stem
 }
 
 // ---------- Windows and apps ----------
@@ -474,6 +509,9 @@ pub fn run() {
             rumble,
             get_library,
             launch_game,
+            browse,
+            set_game_cover,
+            suggest_game_name,
             list_windows,
             focus_window,
             close_window,

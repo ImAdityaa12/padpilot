@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { FolderOpen, Info, LogOut, ShieldCheck } from "lucide-react";
+import { Eye, Folder, FolderOpen, FolderSearch, Info, LogOut, Plus, ShieldCheck } from "lucide-react";
+import { FileBrowser } from "../../components/FileBrowser";
 import { api } from "../../lib/api";
 import { useStore } from "../../lib/store";
 import type { AppInfo, Config } from "../../lib/types";
@@ -61,8 +62,9 @@ function Stepper({ title, sub, value, min, max, step, format, onChange }: {
 }
 
 export function SettingsPage() {
-  const { config, saveConfig, status } = useStore();
+  const { config, saveConfig, status, refreshGames } = useStore();
   const [info, setInfo] = useState<AppInfo | null>(null);
+  const [pickFolder, setPickFolder] = useState(false);
   const toast = useToast();
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export function SettingsPage() {
   const set = (fn: (c: Config) => void) => {
     const next = structuredClone(config);
     fn(next);
-    saveConfig(next).catch((e) => toast(String(e)));
+    return saveConfig(next).catch((e) => toast(String(e)));
   };
 
   return (
@@ -134,6 +136,52 @@ export function SettingsPage() {
             />
             <Stepper title="Hold time" sub="How long a hold binding waits" value={s.long_press_ms} min={250} max={1500} step={50} format={(v) => `${v} ms`} onChange={(v) => set((c) => void (c.settings.long_press_ms = v))} />
             <Stepper title="Double tap window" value={s.double_tap_ms} min={150} max={500} step={10} format={(v) => `${v} ms`} onChange={(v) => set((c) => void (c.settings.double_tap_ms = v))} />
+          </div>
+
+          <h3 className="section-label" style={{ marginTop: "2rem" }}>Library</h3>
+          <div className="list">
+            <div className="row">
+              <span className="row-icon"><FolderSearch /></span>
+              <span className="row-main">
+                <div className="row-title">Games folders</div>
+                <div className="row-sub">A Games folder at the root of any drive is always scanned. Each folder inside is one game</div>
+              </span>
+            </div>
+            {s.game_folders.map((f) => (
+              <button
+                key={f}
+                className="row"
+                data-nav
+                onClick={() => {
+                  set((c) => void (c.settings.game_folders = c.settings.game_folders.filter((x) => x !== f)));
+                  refreshGames();
+                  toast("Folder removed");
+                }}
+              >
+                <span className="row-icon"><Folder /></span>
+                <span className="row-main"><div className="row-title">{f}</div><div className="row-sub">Select to stop scanning it</div></span>
+              </button>
+            ))}
+            <button className="row" data-nav onClick={() => setPickFolder(true)}>
+              <span className="row-icon"><Plus /></span>
+              <span className="row-main"><div className="row-title">Add a games folder</div></span>
+            </button>
+            {config.hidden_games.length > 0 && (
+              <button
+                className="row"
+                data-nav
+                onClick={() => {
+                  set((c) => void (c.hidden_games = []));
+                  toast("Hidden games are back in your library");
+                }}
+              >
+                <span className="row-icon"><Eye /></span>
+                <span className="row-main">
+                  <div className="row-title">Show hidden games</div>
+                  <div className="row-sub num">{config.hidden_games.length} hidden</div>
+                </span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -192,6 +240,20 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
+      {pickFolder && (
+        <FileBrowser
+          mode="folder"
+          onClose={() => setPickFolder(false)}
+          onPick={async (path) => {
+            setPickFolder(false);
+            await set((c) => {
+              if (!c.settings.game_folders.some((f) => f.toLowerCase() === path.toLowerCase())) c.settings.game_folders.push(path);
+            });
+            await refreshGames();
+            toast("Folder added, its games are in your library");
+          }}
+        />
+      )}
     </>
   );
 }

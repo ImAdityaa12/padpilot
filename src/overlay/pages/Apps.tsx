@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useIcon } from "../../lib/useIcon";
 import { Settings, Tv } from "lucide-react";
 import { api } from "../../lib/api";
 import { getFocused } from "../../lib/nav";
@@ -6,18 +7,6 @@ import { uid, useStore } from "../../lib/store";
 import type { SuggestedApp } from "../../lib/types";
 import { useToast } from "../../components/Toast";
 import { usePageNav } from "../Gamebar";
-
-export function useIcon(path: string) {
-  const [icon, setIcon] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    if (/^[a-z]:\\/i.test(path)) api.appIcon(path).then((i) => live && setIcon(i));
-    return () => {
-      live = false;
-    };
-  }, [path]);
-  return icon;
-}
 
 function AppTile({ name, path, onClick, id, extra }: { name: string; path: string; onClick: () => void; id?: string; extra?: React.ReactNode }) {
   const icon = useIcon(path);

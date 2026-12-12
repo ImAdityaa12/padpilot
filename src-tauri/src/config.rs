@@ -211,6 +211,17 @@ pub struct PinnedApp {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CustomGame {
+    pub id: String,
+    pub name: String,
+    /// Executable, shortcut or URI that starts the game
+    pub path: String,
+    #[serde(default)]
+    pub args: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub overlay_button: OverlayButton,
     pub auto_game_mode: bool,
@@ -226,6 +237,8 @@ pub struct Settings {
     pub pointer: PointerSettings,
     pub keyboard_layout: String,
     pub sounds: bool,
+    /// Extra folders whose subfolders are standalone games (X:\Games is always scanned)
+    pub game_folders: Vec<String>,
 }
 
 impl Default for Settings {
@@ -256,6 +269,7 @@ impl Default for Settings {
             pointer: PointerSettings::default(),
             keyboard_layout: "grid".into(),
             sounds: false,
+            game_folders: vec![],
         }
     }
 }
@@ -277,6 +291,8 @@ pub struct Config {
     pub recent_games: Vec<RecentGame>,
     #[serde(default)]
     pub hidden_games: Vec<String>,
+    #[serde(default)]
+    pub custom_games: Vec<CustomGame>,
 }
 
 fn bind(id: &str, buttons: &[Button], action: Action) -> Binding {
@@ -368,6 +384,7 @@ impl Default for Config {
             pinned_apps: vec![],
             recent_games: vec![],
             hidden_games: vec![],
+            custom_games: vec![],
         }
     }
 }
