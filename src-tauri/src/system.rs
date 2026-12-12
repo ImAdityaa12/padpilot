@@ -181,6 +181,12 @@ fn is_fullscreen(hwnd: HWND) -> bool {
         if class == "WorkerW" || class == "Progman" {
             return false;
         }
+        // A maximized app keeps its title bar and its invisible borders spill past the screen,
+        // so it can look fullscreen by size alone. Fullscreen games drop the title bar.
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        if style & WS_CAPTION.0 == WS_CAPTION.0 {
+            return false;
+        }
         let mut r = RECT::default();
         if GetWindowRect(hwnd, &mut r).is_err() {
             return false;

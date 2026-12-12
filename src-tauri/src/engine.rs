@@ -107,6 +107,18 @@ struct ChordState {
     held: Option<Held>,
 }
 
+/// The Windows folder, lowercase with a trailing backslash, e.g. `c:\windows\`.
+fn windows_dir() -> &'static str {
+    static DIR: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        let mut d = std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into()).to_lowercase();
+        if !d.ends_with('\\') {
+            d.push('\\');
+        }
+        d
+    });
+    &DIR
+}
+
 const NAV_DIRS: [(Button, &str); 4] = [(Button::Up, "up"), (Button::Down, "down"), (Button::Left, "left"), (Button::Right, "right")];
 
 pub struct Engine {
@@ -341,6 +353,10 @@ impl Engine {
             return true;
         }
         let path = fg.path.to_lowercase();
+        // Settings, the lock screen, Start, search and other parts of Windows are never games
+        if path.starts_with(windows_dir()) {
+            return false;
+        }
         if !path.is_empty() && self.shared.read().game_dirs.iter().any(|d| !d.is_empty() && path.starts_with(d.as_str())) {
             return true;
         }
