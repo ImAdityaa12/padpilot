@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window",
-  "windows": ["main"],
+  "description": "Capability for the overlay and keyboard windows",
+  "windows": ["overlay", "keyboard"],
   "permissions": [
     "core:default",
     "opener:default"
