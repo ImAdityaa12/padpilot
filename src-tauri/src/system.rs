@@ -313,6 +313,14 @@ pub fn make_no_activate(hwnd: isize) {
     }
 }
 
+/// Hides a window that was shown with `show_no_activate`. Tauri's own hide() is skipped
+/// for such windows because Tauri never saw them become visible.
+pub fn hide_native(hwnd: isize) {
+    unsafe {
+        let _ = ShowWindow(HWND(hwnd as *mut _), SW_HIDE);
+    }
+}
+
 pub fn show_no_activate(hwnd: isize) {
     unsafe {
         let h = HWND(hwnd as *mut _);

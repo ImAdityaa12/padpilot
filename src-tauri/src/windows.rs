@@ -100,7 +100,12 @@ pub fn show_keyboard(app: &AppHandle) {
 pub fn hide_keyboard(app: &AppHandle) {
     let Some(win) = app.get_webview_window("keyboard") else { return };
     app.state::<SharedState>().write().keyboard_visible = false;
-    let _ = win.hide();
+    match hwnd_of(&win) {
+        Some(h) => system::hide_native(h),
+        None => {
+            let _ = win.hide();
+        }
+    }
     let _ = app.emit_to("overlay", "keyboard-hidden", ());
 }
 
