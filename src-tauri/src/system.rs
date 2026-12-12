@@ -157,15 +157,18 @@ pub struct Foreground {
 }
 
 pub fn foreground() -> Foreground {
-    unsafe {
-        let hwnd = GetForegroundWindow();
-        if hwnd.0.is_null() {
-            return Foreground::default();
-        }
-        let path = process_path(window_pid(hwnd)).unwrap_or_default();
-        let exe = exe_name(&path);
-        Foreground { hwnd: hwnd.0 as isize, fullscreen: is_fullscreen(hwnd), path, exe }
+    describe(unsafe { GetForegroundWindow() }.0 as isize)
+}
+
+/// The program behind a window, and whether it fills its screen.
+pub fn describe(hwnd: isize) -> Foreground {
+    let h = HWND(hwnd as *mut _);
+    if h.0.is_null() || !unsafe { IsWindow(Some(h)) }.as_bool() {
+        return Foreground::default();
     }
+    let path = process_path(window_pid(h)).unwrap_or_default();
+    let exe = exe_name(&path);
+    Foreground { hwnd, fullscreen: is_fullscreen(h), path, exe }
 }
 
 fn is_fullscreen(hwnd: HWND) -> bool {
@@ -316,6 +319,16 @@ pub fn make_no_activate(hwnd: isize) {
         let h = HWND(hwnd as *mut _);
         let ex = GetWindowLongW(h, GWL_EXSTYLE) as u32;
         SetWindowLongW(h, GWL_EXSTYLE, (ex | WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0 | WS_EX_TOPMOST.0) as i32);
+    }
+}
+
+/// Switches a window between never taking focus and taking it like a normal window.
+pub fn set_no_activate(hwnd: isize, on: bool) {
+    unsafe {
+        let h = HWND(hwnd as *mut _);
+        let ex = GetWindowLongW(h, GWL_EXSTYLE) as u32;
+        let ex = if on { ex | WS_EX_NOACTIVATE.0 } else { ex & !WS_EX_NOACTIVATE.0 };
+        SetWindowLongW(h, GWL_EXSTYLE, ex as i32);
     }
 }
 

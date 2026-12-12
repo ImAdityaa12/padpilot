@@ -46,7 +46,7 @@ export function Home() {
     { b: "B", label: "Close" },
   ], (a) => {
     if (a === "y") {
-      api.runAction({ type: "Keyboard" }, false);
+      api.runAction({ type: "Keyboard" }, true);
       return true;
     }
     return false;
@@ -56,7 +56,7 @@ export function Home() {
   const gameMode = status?.mode === "game";
 
   const quick: { label: string; icon: typeof Camera; onClick: () => void; on?: boolean; hint?: string }[] = [
-    { label: "Keyboard", icon: Keyboard, onClick: () => api.runAction({ type: "Keyboard" }, false) },
+    { label: "Keyboard", icon: Keyboard, onClick: () => api.runAction({ type: "Keyboard" }, true) },
     { label: "Screenshot", icon: Camera, onClick: () => run({ type: "System", action: "Screenshot" }) },
     { label: "Save clip", icon: Clapperboard, onClick: () => run({ type: "System", action: "RecordClip" }), hint: "30 s" },
     { label: "Show desktop", icon: Monitor, onClick: () => run({ type: "System", action: "ShowDesktop" }) },

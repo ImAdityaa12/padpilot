@@ -1,6 +1,7 @@
-/* The keyboard window sizes its type from its own height (about 40% of its width). */
+/* The keyboard window sizes its type from its width, so the taller compose layout
+   keeps the same key text. */
 html:has(.kb) {
-  font-size: calc(100vh / 20);
+  font-size: calc(100vw / 50);
 }
 
 .kb {
@@ -94,4 +95,53 @@ html:has(.kb) {
 
 .kb-foot .prompts {
   gap: 0.8rem;
+}
+
+/* ---------- Compose strip ---------- */
+
+.kb-compose {
+  flex: none;
+  height: 1.9rem;
+  display: flex;
+  align-items: center;
+  padding: 0 0.6rem;
+  border-radius: var(--r-ctl);
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--hair-strong);
+}
+
+.kb-draft {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  white-space: pre;
+  font-size: 0.8rem;
+  color: var(--text);
+}
+
+.kb-draft:has(.kb-placeholder) {
+  justify-content: flex-start;
+}
+
+.kb-placeholder {
+  color: var(--muted);
+}
+
+.kb-caret {
+  display: inline-block;
+  width: 0.08rem;
+  height: 1em;
+  /* Takes no room, so the letters around it do not shift */
+  margin: 0 -0.04rem;
+  vertical-align: -0.12em;
+  background: var(--accent);
+  animation: kb-blink 1.1s steps(1) infinite;
+}
+
+@keyframes kb-blink {
+  50% {
+    opacity: 0;
+  }
 }

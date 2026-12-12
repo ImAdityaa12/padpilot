@@ -291,7 +291,13 @@ fn open_target(app: AppHandle, path: String, args: String) {
 #[tauri::command]
 fn run_action(app: AppHandle, action: Action, hide: bool) {
     match &action {
-        Action::Keyboard => return windows::toggle_keyboard(&app),
+        Action::Keyboard => {
+            return if hide && app.state::<SharedState>().read().overlay_visible {
+                windows::keyboard_from_overlay(&app)
+            } else {
+                windows::toggle_keyboard(&app)
+            };
+        }
         Action::ToggleMode => {
             app.state::<SharedState>().write().request_toggle_mode = true;
             return;
@@ -371,6 +377,11 @@ fn keyboard_type(text: String) {
 #[tauri::command]
 fn keyboard_keys(keys: Vec<String>) {
     input::keys_tap(&input::resolve(&keys));
+}
+
+#[tauri::command]
+fn keyboard_submit(app: AppHandle, text: String, enter: bool) {
+    windows::submit_keyboard(&app, text, enter);
 }
 
 #[derive(Serialize)]
@@ -528,6 +539,7 @@ pub fn run() {
             hide_keyboard,
             keyboard_type,
             keyboard_keys,
+            keyboard_submit,
             app_info,
             restart_as_admin,
             open_config_folder,

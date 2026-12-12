@@ -63,6 +63,7 @@ export const api = {
   hideKeyboard: () => invoke<void>("hide_keyboard"),
   keyboardType: (text: string) => invoke<void>("keyboard_type", { text }),
   keyboardKeys: (keys: string[]) => invoke<void>("keyboard_keys", { keys }),
+  keyboardSubmit: (text: string, enter: boolean) => invoke<void>("keyboard_submit", { text, enter }),
   appInfo: () => invoke<AppInfo>("app_info"),
   restartAsAdmin: () => invoke<boolean>("restart_as_admin"),
   openConfigFolder: () => invoke<void>("open_config_folder"),
